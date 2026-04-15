@@ -1,0 +1,22 @@
+{
+  "name": "shortfundly-audit-sdk",
+  "version": "0.1.0",
+  "description": "Small SDK for Shortfundly feed access and OTT content audit scoring.",
+  "type": "module",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js"
+  },
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "README.md"
+  ],
+  "keywords": [
+    "shortfundly",
+    "ott",
+    "audit",
+    "sdk"
+  ],
+  "license": "MIT"
+}

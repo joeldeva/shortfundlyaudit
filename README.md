@@ -1,36 +1,140 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Shortfundly OTT Audit Prototype
 
-## Getting Started
+Deployable OTT content audit dashboard for the Shortfundly ecosystem. The app is designed for hackathon demos first:
 
-First, run the development server:
+- `mock` mode keeps the UI demoable even without API credentials
+- `live` mode switches to real Shortfundly endpoints through environment variables
+- Google sign-in is scaffolded with Auth.js and degrades safely when OAuth secrets are missing
+- Gemini release-coach summaries appear automatically when a Gemini API key is configured
+- the repo stays small enough to publish as an open-source starter
+
+## Why this stack
+
+I intentionally did not clone a heavy MERN admin starter here. For a prototype that should later launch on Vercel, Netlify, or Railway, a Next.js full-stack app is faster to shape, easier to deploy, and still gives you a React frontend plus server-side integration logic in one repo.
+
+This prototype borrows from current, real references:
+
+- official Next.js app starter for the deployable shell
+- Shortfundly's public Go SDK for endpoint naming and header behavior
+- SEOnaut's severity-first audit pattern for issue scoring
+
+## Features in this repo
+
+- Shortfundly data mode toggle: `mock` or `live`
+- public feed support for `recent`, `trending`, `toprated`, `most_viewed`, and `most_liked`
+- optional admin mode wiring for `film/admin` style endpoints
+- OTT audit scoring for poster, synopsis, subtitles, genre, cast, runtime, and traction
+- Auth.js based Google login scaffolding for one-click creator sign-in
+- Gemini-powered release coach with heuristic fallback when AI credentials are absent
+- protected `/creator` route for signed-in creators
+- server-side PDF export at `/api/export/report`
+- standalone package at `packages/shortfundly-audit-sdk`
+- polished dashboard with deployment guidance built into the UI
+
+## Shortfundly references used
+
+- Go SDK repo: `https://github.com/shortfundly/shortfundly-sdk-go`
+- Public SDK pattern: `GET film/trending_films`, `film/toprated`, `film/most_viewed`, `film/most_liked`, `film/recent_films`
+- Admin SPA pattern observed from the current bundle:
+  - base URL: `https://sfapi.shortfundly.com/`
+  - auth headers: `x-api-key` and `Authorization: Bearer ...`
+  - media path example: `film/admin`
+
+## Environment setup
+
+Create `.env.local` from `.env.example`.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+copy .env.example .env.local
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Key variables:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- `SHORTFUNDLY_PUBLIC_API_KEY`
+- `SHORTFUNDLY_PUBLIC_API_BASE`
+- `SHORTFUNDLY_PUBLIC_LANGUAGE`
+- `SHORTFUNDLY_INTEGRATION_SCOPE=public|admin`
+- `SHORTFUNDLY_ADMIN_API_KEY`
+- `SHORTFUNDLY_ADMIN_BEARER_TOKEN`
+- `SHORTFUNDLY_ADMIN_MEDIA_PATH`
+- `AUTH_SECRET`
+- `AUTH_GOOGLE_ID`
+- `AUTH_GOOGLE_SECRET`
+- `GEMINI_API_KEY`
+- `GEMINI_MODEL`
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+For Auth.js, the official docs recommend generating the secret with:
 
-## Learn More
+```bash
+npx auth secret
+```
 
-To learn more about Next.js, take a look at the following resources:
+## Local development
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+npm install
+npm run dev
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Open `http://localhost:3000`.
 
-## Deploy on Vercel
+After Google auth is configured:
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+- sign in from the home page
+- open `/creator`
+- download the PDF report from the protected creator route
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## SDK package
+
+A separate reusable package now lives at:
+
+`packages/shortfundly-audit-sdk`
+
+It exports:
+
+- `createShortfundlyClient()`
+- `auditMediaItem()`
+- `auditMediaLibrary()`
+
+## License
+
+MIT
+
+## Production checks
+
+```bash
+npm run lint
+npm run build
+```
+
+## Deployment notes
+
+### Vercel
+
+Best current fit because the repo is a native Next.js app.
+
+1. Import the repo into Vercel.
+2. Add the same environment variables from `.env.example`.
+3. Deploy.
+
+### Netlify
+
+This repo includes `netlify.toml` with the Next.js plugin.
+
+1. Import the repo into Netlify.
+2. Add the environment variables.
+3. Build command: `npm run build`
+
+### Railway
+
+Good option when you later split queues, workers, or background audits into separate services.
+
+1. Create a new Railway project from the repo.
+2. Add the environment variables.
+3. Railway will use `railway.json` for build and start commands.
+
+## Good next upgrades
+
+1. Replace mock creator metrics with real creator-specific Shortfundly media lookups.
+2. Add persistent storage for saved audits and export history.
+3. Publish `packages/shortfundly-audit-sdk` to npm.
