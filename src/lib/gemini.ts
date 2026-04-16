@@ -3,17 +3,24 @@ import { GoogleGenAI } from "@google/genai";
 import type { AiReview, AuditResult } from "@/lib/types";
 
 const geminiApiKey = process.env.GEMINI_API_KEY;
-const geminiModel = process.env.GEMINI_MODEL ?? "gemini-3-flash-preview";
+const geminiModel = process.env.GEMINI_MODEL ?? "gemini-2.5-flash";
 
-function buildHeuristicReview(results: AuditResult[]): AiReview {
-  const worst = results.slice(0, 3);
+function pickWorstResults(results: AuditResult[]): AuditResult[] {
+  return [...results].sort((left, right) => left.score - right.score).slice(0, 3);
+}
+
+function buildHeuristicReview(results: AuditResult[], providerNote?: string): AiReview {
+  const worst = pickWorstResults(results);
 
   return {
     modeUsed: "heuristic",
     model: null,
+    providerNote: providerNote ?? "Local audit engine",
     headline: "AI coach is in fallback mode",
     summary:
-      "Gemini credentials are not configured, so the release coach is using the local audit engine to surface the most important fixes.",
+      providerNote
+        ? `${providerNote} The release coach is using the local audit engine to surface the most important fixes.`
+        : "Gemini credentials are not configured, so the release coach is using the local audit engine to surface the most important fixes.",
     actions: [
       "Upload missing posters in both portrait and landscape formats.",
       "Add subtitle tracks before pitching cross-device OTT release readiness.",
@@ -43,13 +50,17 @@ function extractJsonBlock(text: string): string {
   return text.trim();
 }
 
+export function generateHeuristicAiReview(results: AuditResult[]): AiReview {
+  return buildHeuristicReview(results);
+}
+
 export async function generateAiReview(results: AuditResult[]): Promise<AiReview> {
   if (!geminiApiKey) {
-    return buildHeuristicReview(results);
+    return buildHeuristicReview(results, "Gemini API key is missing.");
   }
 
   const ai = new GoogleGenAI({ apiKey: geminiApiKey });
-  const worst = results.slice(0, 3).map((item) => ({
+  const worst = pickWorstResults(results).map((item) => ({
     title: item.title,
     score: item.score,
     category: item.category || "Uncategorized",
@@ -96,6 +107,7 @@ ${JSON.stringify(worst, null, 2)}
     return {
       modeUsed: "gemini",
       model: geminiModel,
+      providerNote: `Powered by ${geminiModel}`,
       headline: parsed.headline ?? "Gemini release coach summary",
       summary:
         parsed.summary ??
@@ -124,7 +136,11 @@ ${JSON.stringify(worst, null, 2)}
             }))
           : buildHeuristicReview(results).spotlight,
     };
-  } catch {
-    return buildHeuristicReview(results);
+  } catch (error) {
+    const message =
+      error instanceof Error && error.message
+        ? `Gemini request failed: ${error.message}`
+        : "Gemini request failed.";
+    return buildHeuristicReview(results, message);
   }
 }

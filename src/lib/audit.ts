@@ -4,6 +4,23 @@ function parseViews(value: number): string {
   return `${new Intl.NumberFormat("en-US").format(value)} views`;
 }
 
+function formatDate(value?: string): string {
+  if (!value) {
+    return "Unknown";
+  }
+
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) {
+    return value;
+  }
+
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  }).format(parsed);
+}
+
 function durationLabel(value: number | null): string {
   return value ? `${value} min runtime` : "Runtime missing";
 }
@@ -22,6 +39,29 @@ function scoreLabel(score: number): string {
   }
 
   return "High risk for release quality and discovery";
+}
+
+function releaseModeLabel(item: MediaItem): string {
+  if (!item.releaseMode) {
+    return "Mode not listed";
+  }
+
+  if (item.ticketPrice && item.ticketPrice > 0) {
+    return `${item.releaseMode} · INR ${item.ticketPrice}`;
+  }
+
+  return item.releaseMode;
+}
+
+function engagementLabel(item: MediaItem): string {
+  const parts = [
+    item.views > 0 ? `${new Intl.NumberFormat("en-US").format(item.views)} views` : "",
+    item.likes ? `${item.likes} likes` : "",
+    item.interested ? `${item.interested} interested` : "",
+    item.shares ? `${item.shares} shares` : "",
+  ].filter(Boolean);
+
+  return parts.length > 0 ? parts.join(" · ") : "No engagement signals yet";
 }
 
 function buildIssues(item: MediaItem): AuditIssue[] {
@@ -123,6 +163,9 @@ function buildIssues(item: MediaItem): AuditIssue[] {
 
 export function auditMediaItem(item: MediaItem): AuditResult {
   const issues = buildIssues(item);
+  const criticalIssueCount = issues.filter((issue) => issue.severity === "critical").length;
+  const warningIssueCount = issues.filter((issue) => issue.severity === "warning").length;
+  const actionableIssues = issues.filter((issue) => issue.severity !== "healthy");
 
   const score = Math.max(
     28,
@@ -139,7 +182,6 @@ export function auditMediaItem(item: MediaItem): AuditResult {
     ),
   );
 
-  const actionableIssues = issues.filter((issue) => issue.severity !== "healthy");
   const primary = actionableIssues[0]?.recommendation ?? issues[0].recommendation;
   const secondary =
     actionableIssues[1]?.recommendation ??
@@ -149,10 +191,19 @@ export function auditMediaItem(item: MediaItem): AuditResult {
     ...item,
     score,
     issues,
+    issueCount: actionableIssues.length,
+    criticalIssueCount,
+    warningIssueCount,
     healthLabel: scoreLabel(score),
     primaryRecommendation: primary,
     secondaryRecommendation: secondary,
     durationLabel: durationLabel(item.durationMinutes),
     viewsLabel: parseViews(item.views),
+    publishedLabel: formatDate(item.publishedAt),
+    updatedLabel: formatDate(item.updatedAt),
+    releaseModeLabel: releaseModeLabel(item),
+    ticketPriceLabel:
+      item.ticketPrice && item.ticketPrice > 0 ? `INR ${item.ticketPrice}` : "No ticket price",
+    engagementLabel: engagementLabel(item),
   };
 }

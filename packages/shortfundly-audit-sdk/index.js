@@ -1,4 +1,7 @@
-const DEFAULT_BASE_URL = "http://api.shortfundly.com";
+const DEFAULT_BASE_URL = "https://sfapi.shortfundly.com";
+const DEFAULT_FEED_PATH = "film";
+const DEFAULT_PAGE = 1;
+const DEFAULT_PAGE_SIZE = 20;
 
 function toNumber(value) {
   if (typeof value === "number") return value;
@@ -13,25 +16,63 @@ function toString(value) {
   return typeof value === "string" ? value.trim() : "";
 }
 
-function buildPublicPath(source, language = "all") {
-  switch (source) {
-    case "trending":
-      return "film/trending_films?p=1";
-    case "toprated":
-      return "film/toprated?p=1";
-    case "most_viewed":
-      return "film/most_viewed?p=1";
-    case "most_liked":
-      return "film/most_liked?p=1";
-    case "recent":
-    default:
-      return language === "all"
-        ? "film/recent_films?p=1"
-        : `film/recent_${String(language).toLowerCase()}?p=1`;
+function normalizePublicBase(value) {
+  const trimmed = typeof value === "string" ? value.trim() : "";
+
+  if (!trimmed || /^https?:\/\/api\.shortfundly\.com\/?$/i.test(trimmed)) {
+    return "https://sfapi.shortfundly.com";
   }
+
+  return trimmed;
+}
+
+function toRecord(value) {
+  return value && typeof value === "object" && !Array.isArray(value) ? value : null;
+}
+
+function readNestedString(value, key) {
+  const record = toRecord(value);
+  return record ? toString(record[key]) : "";
+}
+
+function toBoolean(value) {
+  if (typeof value === "boolean") return value;
+  if (typeof value === "number") return value !== 0;
+  if (typeof value === "string") {
+    return !["", "0", "false", "null", "undefined"].includes(value.trim().toLowerCase());
+  }
+  return false;
+}
+
+function toDateValue(value) {
+  const stringValue = toString(value);
+  if (!stringValue) return 0;
+  const parsed = Date.parse(stringValue);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function buildPublicPath(feedPath, page, pageSize) {
+  const params = new URLSearchParams({
+    page: String(page),
+    limit: String(pageSize),
+  });
+  return `${String(feedPath).replace(/^\//, "")}?${params.toString()}`;
+}
+
+function pickPrimaryImage(raw) {
+  const poster = toString(raw.poster);
+  const thumb = toString(raw.thumb);
+
+  if (poster && !poster.includes("width=undefined")) return poster;
+  if (thumb && !thumb.includes("width=undefined")) return thumb;
+
+  return poster || thumb || toString(raw.thumbnail) || toString(raw.poster_url);
 }
 
 function normalizeMediaItem(raw, sourceLabel) {
+  const sourceTracks = Array.isArray(raw.sources) ? raw.sources : [];
+  const castList = Array.isArray(raw.casts) ? raw.casts : Array.isArray(raw.cast) ? raw.cast : [];
+
   return {
     id: toString(raw.id) || toString(raw._id) || "unknown-id",
     title: toString(raw.title) || toString(raw.name) || "Untitled release",
@@ -39,11 +80,7 @@ function normalizeMediaItem(raw, sourceLabel) {
       toString(raw.description) ||
       toString(raw.synopsis) ||
       toString(raw.short_description),
-    thumbnail:
-      toString(raw.thumb) ||
-      toString(raw.thumbnail) ||
-      toString(raw.poster) ||
-      toString(raw.poster_url),
+    thumbnail: pickPrimaryImage(raw),
     views: toNumber(raw.views),
     durationMinutes:
       toNumber(raw.duration) > 0
@@ -52,21 +89,40 @@ function normalizeMediaItem(raw, sourceLabel) {
           ? Math.round(toNumber(raw.runtime))
           : null,
     owner:
+      readNestedString(raw.user, "name") ||
       toString(raw.owner) ||
       toString(raw.artist) ||
       toString(raw.creator) ||
       toString(raw.username),
     category:
-      toString(raw.category) || toString(raw.cat_name) || toString(raw.genre),
-    language: toString(raw.language) || toString(raw.region_name) || "Unknown",
+      readNestedString(raw.category, "name") ||
+      toString(raw.category) ||
+      toString(raw.cat_name) ||
+      toString(raw.genre),
+    language:
+      readNestedString(raw.region, "name") ||
+      toString(raw.language) ||
+      toString(raw.region_name) ||
+      "Unknown",
     sourceLabel,
-    publishedAt: toString(raw.date) || toString(raw.created_at) || "Unknown",
+    publishedAt:
+      toString(raw.available_from) ||
+      toString(raw.pubdate) ||
+      toString(raw.updatedAt) ||
+      toString(raw.date) ||
+      toString(raw.created_at) ||
+      "Unknown",
     hasSubtitles:
-      Boolean(raw.hasSubtitles) ||
-      Boolean(raw.subtitle) ||
-      Boolean(raw.subtitles) ||
-      Boolean(raw.caption_url),
-    hasCast: Boolean(raw.hasCast) || Boolean(raw.cast) || Boolean(raw.director),
+      toBoolean(raw.hasSubtitles) ||
+      toBoolean(raw.subtitle) ||
+      toBoolean(raw.subtitles) ||
+      toBoolean(raw.caption_url) ||
+      sourceTracks.some((track) => /vtt|srt|subtitle|caption/i.test(toString(toRecord(track)?.type))),
+    hasCast:
+      toBoolean(raw.hasCast) ||
+      castList.length > 0 ||
+      toBoolean(raw.cast) ||
+      toBoolean(raw.director),
   };
 }
 
@@ -74,7 +130,47 @@ function coerceResultList(payload) {
   if (Array.isArray(payload)) return payload;
   if (Array.isArray(payload?.results)) return payload.results;
   if (Array.isArray(payload?.data)) return payload.data;
+  if (Array.isArray(payload?.docs)) return payload.docs;
   return [];
+}
+
+function sortPublicFeed(items, source) {
+  const clone = [...items];
+
+  const score = (item) => {
+    const views = toNumber(item.views);
+    const likes = toNumber(item.liked);
+    const interested = toNumber(item.interested);
+    const votes = toNumber(item.mediaVoteCount);
+    const dislikes = toNumber(item.disliked);
+    const promoted = toNumber(item.is_promote);
+    const awarded = toNumber(item.is_awarded);
+    const recentness =
+      toDateValue(item.available_from) || toDateValue(item.pubdate) || toDateValue(item.updatedAt);
+
+    switch (source) {
+      case "most_viewed":
+        return views * 100 + interested;
+      case "most_liked":
+        return likes * 100 + votes * 5 + interested;
+      case "toprated":
+        return likes * 120 + votes * 8 - dislikes * 30 + awarded * 40 + interested * 0.4;
+      case "trending":
+        return (
+          views * 25 +
+          likes * 120 +
+          interested * 4 +
+          votes * 8 +
+          promoted * 120 +
+          recentness / 1_000_000_000_000
+        );
+      case "recent":
+      default:
+        return recentness;
+    }
+  };
+
+  return clone.sort((left, right) => score(right) - score(left));
 }
 
 export function auditMediaItem(item) {
@@ -187,21 +283,26 @@ export function auditMediaLibrary(items) {
 
 export function createShortfundlyClient(options) {
   const apiKey = options?.apiKey;
-  const baseUrl = options?.baseUrl ?? DEFAULT_BASE_URL;
-  const language = options?.language ?? "all";
+  const baseUrl = normalizePublicBase(options?.baseUrl ?? DEFAULT_BASE_URL);
+  const feedPath = options?.feedPath ?? DEFAULT_FEED_PATH;
+  const page = Number.isFinite(options?.page) ? Math.max(1, options.page) : DEFAULT_PAGE;
+  const pageSize = Number.isFinite(options?.pageSize)
+    ? Math.max(1, options.pageSize)
+    : DEFAULT_PAGE_SIZE;
 
   return {
     async fetchFeed(source = "recent") {
-      if (!apiKey) {
-        throw new Error("apiKey is required");
+      const path = buildPublicPath(feedPath, page, pageSize);
+      const headers = {
+        "Content-Type": "application/json",
+      };
+
+      if (apiKey) {
+        headers["X-API-KEY"] = apiKey;
       }
 
-      const path = buildPublicPath(source, language);
       const response = await fetch(`${baseUrl.replace(/\/$/, "")}/${path}`, {
-        headers: {
-          "Content-Type": "application/json",
-          "X-API-KEY": apiKey,
-        },
+        headers,
       });
 
       if (!response.ok) {
@@ -209,7 +310,7 @@ export function createShortfundlyClient(options) {
       }
 
       const payload = await response.json();
-      return coerceResultList(payload).map((entry) =>
+      return sortPublicFeed(coerceResultList(payload), source).map((entry) =>
         normalizeMediaItem(entry, String(source)),
       );
     },

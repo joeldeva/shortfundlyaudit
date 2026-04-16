@@ -1,5 +1,5 @@
 import { auditMediaItem } from "@/lib/audit";
-import { generateAiReview } from "@/lib/gemini";
+import { generateAiReview, generateHeuristicAiReview } from "@/lib/gemini";
 import { mockMediaItems } from "@/lib/mock-data";
 import { fetchShortfundlyMedia } from "@/lib/shortfundly";
 import type {
@@ -70,14 +70,18 @@ function summarizeIssues(results: AuditResult[]) {
 export async function getDashboardData({
   mode,
   source,
+  aiMode = "full",
 }: {
   mode: DataMode;
   source: ContentSource;
+  aiMode?: "full" | "heuristic";
 }): Promise<DashboardData> {
   const requestedMode = mode;
   let modeUsed: DataMode = mode;
   let integrationMessage: string | null = null;
   let endpointLabel = "local mock dataset";
+  let connectionLabel = "Mock demo dataset";
+  let liveSourceKind: DashboardData["liveSourceKind"] = "none";
   let scope: DashboardData["scope"] = "public";
   let items = mockMediaItems;
 
@@ -88,14 +92,30 @@ export async function getDashboardData({
       modeUsed = livePayload.items.length > 0 ? "live" : "mock";
       scope = livePayload.scope;
       endpointLabel = livePayload.endpointLabel;
+      connectionLabel = livePayload.connectionLabel;
+      liveSourceKind = livePayload.liveSourceKind;
 
       if (livePayload.items.length === 0) {
         integrationMessage =
           "The live endpoint returned no results, so mock content is being shown to keep the demo populated.";
+        connectionLabel = "Mock demo dataset";
+        liveSourceKind = "none";
+      } else if (livePayload.meta) {
+        integrationMessage =
+          source === "recent"
+            ? `Loaded ${livePayload.meta.loadedCount} live titles from page ${livePayload.meta.page} of ${livePayload.meta.totalPages} (${livePayload.meta.totalDocs} total records) using the official Shortfundly open /film feed.`
+            : `Loaded ${livePayload.meta.loadedCount} live titles from the official Shortfundly open /film feed and ranked them into the ${sourceLabels[source].toLowerCase()} view using live engagement metadata.`;
+      } else {
+        integrationMessage =
+          source === "recent"
+            ? `Loaded ${livePayload.items.length} live titles using the official Shortfundly feed.`
+            : `Loaded ${livePayload.items.length} live titles and ranked them into the ${sourceLabels[source].toLowerCase()} view using feed metadata.`;
       }
     } catch (error) {
       modeUsed = "mock";
       endpointLabel = "mock fallback";
+      connectionLabel = "Mock demo dataset";
+      liveSourceKind = "none";
       integrationMessage =
         error instanceof Error
           ? `${error.message} Mock data is active so the dashboard still works.`
@@ -103,12 +123,13 @@ export async function getDashboardData({
     }
   }
 
-  const auditResults = items
-    .map((item) => auditMediaItem(item))
-    .sort((left, right) => left.score - right.score);
+  const auditResults = items.map((item) => auditMediaItem(item));
 
   const issueSummary = summarizeIssues(auditResults);
-  const aiReview = await generateAiReview(auditResults);
+  const aiReview =
+    aiMode === "heuristic"
+      ? generateHeuristicAiReview(auditResults)
+      : await generateAiReview(auditResults);
 
   return {
     requestedMode,
@@ -117,6 +138,8 @@ export async function getDashboardData({
     source,
     sourceLabel: sourceLabels[source],
     endpointLabel,
+    connectionLabel,
+    liveSourceKind,
     integrationMessage,
     auditResults,
     aiReview,

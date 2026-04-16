@@ -3,7 +3,7 @@
 Deployable OTT content audit dashboard for the Shortfundly ecosystem. The app is designed for hackathon demos first:
 
 - `mock` mode keeps the UI demoable even without API credentials
-- `live` mode switches to real Shortfundly endpoints through environment variables
+- `live` mode uses the official open Shortfundly feed at `https://sfapi.shortfundly.com/film/`
 - Google sign-in is scaffolded with Auth.js and degrades safely when OAuth secrets are missing
 - Gemini release-coach summaries appear automatically when a Gemini API key is configured
 - the repo stays small enough to publish as an open-source starter
@@ -34,8 +34,14 @@ This prototype borrows from current, real references:
 ## Shortfundly references used
 
 - Go SDK repo: `https://github.com/shortfundly/shortfundly-sdk-go`
-- Public SDK pattern: `GET film/trending_films`, `film/toprated`, `film/most_viewed`, `film/most_liked`, `film/recent_films`
-- Admin SPA pattern observed from the current bundle:
+- Open API endpoint confirmed by Shortfundly support: `https://sfapi.shortfundly.com/film/`
+- Public live mode in this repo fetches `film?page=1&limit=20` and derives ranked source views from live feed metadata:
+  - `recent` sorts by publish/update date
+  - `trending` sorts by engagement mix
+  - `toprated` sorts by rating/engagement signals
+  - `most_viewed` sorts by views
+  - `most_liked` sorts by likes
+- Optional admin SPA pattern observed from the current bundle:
   - base URL: `https://sfapi.shortfundly.com/`
   - auth headers: `x-api-key` and `Authorization: Bearer ...`
   - media path example: `film/admin`
@@ -50,9 +56,11 @@ copy .env.example .env.local
 
 Key variables:
 
-- `SHORTFUNDLY_PUBLIC_API_KEY`
 - `SHORTFUNDLY_PUBLIC_API_BASE`
-- `SHORTFUNDLY_PUBLIC_LANGUAGE`
+- `SHORTFUNDLY_PUBLIC_API_KEY` (optional)
+- `SHORTFUNDLY_PUBLIC_FEED_PATH`
+- `SHORTFUNDLY_PUBLIC_PAGE`
+- `SHORTFUNDLY_PUBLIC_PAGE_SIZE`
 - `SHORTFUNDLY_INTEGRATION_SCOPE=public|admin`
 - `SHORTFUNDLY_ADMIN_API_KEY`
 - `SHORTFUNDLY_ADMIN_BEARER_TOKEN`
@@ -77,6 +85,10 @@ npm run dev
 ```
 
 Open `http://localhost:3000`.
+
+In `live` mode the app now loads real titles from the official Shortfundly open film feed without requiring a public API key.
+
+If `GEMINI_API_KEY` is configured, the release coach uses Gemini. The default model is `gemini-2.5-flash`.
 
 After Google auth is configured:
 

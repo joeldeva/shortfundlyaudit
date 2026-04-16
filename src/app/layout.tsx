@@ -5,18 +5,21 @@ import "./globals.css";
 const spaceGrotesk = Space_Grotesk({
   variable: "--font-space-grotesk",
   subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  display: "swap",
 });
 
 const plexMono = IBM_Plex_Mono({
   variable: "--font-plex-mono",
   subsets: ["latin"],
   weight: ["400", "500"],
+  display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "Shortfundly OTT Audit Prototype",
+  title: "Shortfundly OTT Audit",
   description:
-    "Deployment-friendly OTT audit prototype for Shortfundly media catalog integration.",
+    "OTT content audit prototype — live Shortfundly API integration, AI release coach, and PDF export.",
 };
 
 export default function RootLayout({
@@ -27,10 +30,31 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={`${spaceGrotesk.variable} ${plexMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full bg-[radial-gradient(circle_at_top_left,rgba(125,211,252,0.28),transparent_32%),radial-gradient(circle_at_top_right,rgba(253,224,71,0.18),transparent_28%),linear-gradient(180deg,#eef6ff_0%,#f8fafc_38%,#f4f7fb_100%)] text-slate-950">
-        {children}
+      <body
+        suppressHydrationWarning
+        className="min-h-full"
+        style={{ background: "var(--bg)", color: "var(--text-primary)" }}
+      >
+        {/* Subtle topographic texture */}
+        <div
+          aria-hidden="true"
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 0,
+            pointerEvents: "none",
+            background: `
+              radial-gradient(ellipse 80% 50% at 50% 0%, rgba(37,99,235,0.04) 0%, transparent 70%),
+              radial-gradient(ellipse 60% 40% at 80% 100%, rgba(99,102,241,0.03) 0%, transparent 60%)
+            `,
+          }}
+        />
+        <div style={{ position: "relative", zIndex: 1 }}>
+          {children}
+        </div>
       </body>
     </html>
   );

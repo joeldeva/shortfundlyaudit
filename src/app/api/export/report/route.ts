@@ -15,7 +15,7 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const mode = parseMode(searchParams.get("mode") ?? undefined);
   const source = parseSource(searchParams.get("source") ?? undefined);
-  const data = await getDashboardData({ mode, source });
+  const data = await getDashboardData({ mode, source, aiMode: "heuristic" });
   const pdfBytes = await buildAuditPdf(data);
   const body = Buffer.from(pdfBytes);
 

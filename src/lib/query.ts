@@ -13,7 +13,12 @@ export function pickFirst(value: string | string[] | undefined): string | undefi
 }
 
 export function parseMode(value: string | string[] | undefined): DataMode {
-  return pickFirst(value) === "live" ? "live" : "mock";
+  const first = pickFirst(value);
+  if (!first) {
+    return "live";
+  }
+
+  return first === "live" ? "live" : "mock";
 }
 
 export function parseSource(value: string | string[] | undefined): ContentSource {

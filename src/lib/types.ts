@@ -20,8 +20,38 @@ export interface MediaItem {
   language: string;
   sourceLabel: string;
   publishedAt: string;
+  updatedAt?: string;
+  availableUntil?: string;
+  scheduledReleaseAt?: string;
   hasSubtitles: boolean;
   hasCast: boolean;
+  feedRank?: number;
+  slug?: string;
+  websiteUrl?: string;
+  previewUrl?: string;
+  downloadUrl?: string;
+  mediaId?: string;
+  likes?: number;
+  interested?: number;
+  shares?: number;
+  voteCount?: number;
+  certificate?: string;
+  ageRating?: string;
+  releaseMode?: string;
+  ticketPrice?: number | null;
+  teaserUrl?: string;
+  tags?: string[];
+  highestQualityLabel?: string;
+  highestQualityHeight?: number | null;
+  hasTrailer?: boolean;
+  hasDownload?: boolean;
+  isAwarded?: boolean;
+  isUpcoming?: boolean;
+  isPromoted?: boolean;
+  visibleOnWeb?: boolean;
+  visibleOnAndroid?: boolean;
+  visibleOnIos?: boolean;
+  isOttLive?: boolean;
 }
 
 export interface AuditIssue {
@@ -35,11 +65,19 @@ export interface AuditIssue {
 export interface AuditResult extends MediaItem {
   score: number;
   issues: AuditIssue[];
+  issueCount: number;
+  criticalIssueCount: number;
+  warningIssueCount: number;
   healthLabel: string;
   primaryRecommendation: string;
   secondaryRecommendation: string;
   durationLabel: string;
   viewsLabel: string;
+  publishedLabel: string;
+  updatedLabel: string;
+  releaseModeLabel: string;
+  ticketPriceLabel: string;
+  engagementLabel: string;
 }
 
 export interface DashboardSummary {
@@ -59,6 +97,7 @@ export interface DashboardSummary {
 export interface AiReview {
   modeUsed: "gemini" | "heuristic";
   model: string | null;
+  providerNote?: string | null;
   headline: string;
   summary: string;
   actions: string[];
@@ -75,6 +114,8 @@ export interface DashboardData {
   source: ContentSource;
   sourceLabel: string;
   endpointLabel: string;
+  connectionLabel: string;
+  liveSourceKind: "none" | "primary" | "fallback";
   integrationMessage: string | null;
   auditResults: AuditResult[];
   summary: DashboardSummary;
