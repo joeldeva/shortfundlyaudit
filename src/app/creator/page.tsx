@@ -91,6 +91,7 @@ export default async function CreatorPage() {
 
   const data = await getDashboardData({ mode: "live", source: "recent" });
 
+  // Session-protected MVP view; creator-specific Shortfundly account mapping is still required.
   const readinessRatio =
     data.summary.totalTitles === 0
       ? 0

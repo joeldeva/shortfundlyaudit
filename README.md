@@ -1,12 +1,14 @@
 # Shortfundly OTT Audit Prototype
 
-Deployable OTT content audit dashboard for the Shortfundly ecosystem. The app is designed for hackathon demos first:
+Deployable OTT content audit dashboard for the Shortfundly ecosystem. The app is a functional MVP prototype for technical review:
 
 - `mock` mode keeps the UI demoable even without API credentials
 - `live` mode uses the official open Shortfundly feed at `https://sfapi.shortfundly.com/film/`
-- Google sign-in is scaffolded with Auth.js and degrades safely when OAuth secrets are missing
+- Google sign-in is scaffolded with Auth.js as an authentication foundation and degrades safely when OAuth secrets are missing
 - Gemini release-coach summaries appear automatically when a Gemini API key is configured
 - the repo stays small enough to publish as an open-source starter
+
+Google login is not yet mapped to official Shortfundly portal accounts or creator-specific film ownership. The production next step is to map authenticated Google users to Shortfundly creator, distributor, and admin accounts.
 
 ## Why this stack
 
@@ -24,7 +26,7 @@ This prototype borrows from current, real references:
 - public feed support for `recent`, `trending`, `toprated`, `most_viewed`, and `most_liked`
 - optional admin mode wiring for `film/admin` style endpoints
 - OTT audit scoring for poster, synopsis, subtitles, genre, cast, runtime, and traction
-- Auth.js based Google login scaffolding for one-click creator sign-in
+- Auth.js based Google login scaffolding for future creator, distributor, and admin sign-in
 - Gemini-powered release coach with heuristic fallback when AI credentials are absent
 - protected `/creator` route for signed-in creators
 - server-side PDF export at `/api/export/report`
@@ -96,6 +98,8 @@ After Google auth is configured:
 - open `/creator`
 - download the PDF report from the protected creator route
 
+The current `/creator` page is session-protected only. It does not yet filter titles by official Shortfundly creator ownership.
+
 ## SDK package
 
 A separate reusable package now lives at:
@@ -116,8 +120,16 @@ MIT
 
 ```bash
 npm run lint
+npm run typecheck
+npm run test
 npm run build
 ```
+
+## Reviewer note
+
+This is a functional MVP prototype. It demonstrates live feed integration, audit scoring, Google auth scaffold, AI recommendations with fallback, and PDF export.
+
+Production readiness requires Shortfundly account mapping, official creator/distributor APIs, configurable scoring rules, privacy-approved AI handling, role-based access control, and persistent storage. See `PRODUCTION_ROADMAP.md` for the detailed roadmap and limitations.
 
 ## Deployment notes
 

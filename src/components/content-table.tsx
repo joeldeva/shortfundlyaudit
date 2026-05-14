@@ -514,7 +514,7 @@ export function ContentTable({ rows }: { rows: AuditResult[] }) {
                   <div className="mt-4 flex flex-wrap gap-2">
                     <ActionLink href={row.websiteUrl} label="Open Shortfundly page" />
                     <ActionLink href={row.previewUrl} label="Preview" />
-                    <ActionLink href={row.downloadUrl} label="Direct download" />
+                    <ActionLink href={row.downloadUrl} label="Direct download (demo)" />
                     <ActionLink href={row.teaserUrl} label="Teaser" />
                   </div>
                 </div>

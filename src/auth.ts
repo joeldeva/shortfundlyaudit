@@ -5,8 +5,20 @@ export const googleAuthConfigured = Boolean(
   process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET,
 );
 
+function getAuthSecret(): string {
+  if (process.env.AUTH_SECRET) {
+    return process.env.AUTH_SECRET;
+  }
+
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("AUTH_SECRET is required in production");
+  }
+
+  return "dev-only-auth-secret-change-in-production";
+}
+
 export const { handlers, signIn, signOut, auth } = NextAuth({
-  secret: process.env.AUTH_SECRET ?? "dev-only-auth-secret-change-in-production",
+  secret: getAuthSecret(),
   trustHost: true,
   providers: googleAuthConfigured
     ? [

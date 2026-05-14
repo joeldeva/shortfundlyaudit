@@ -16,6 +16,7 @@ const adminBearerToken = process.env.SHORTFUNDLY_ADMIN_BEARER_TOKEN;
 const adminMediaPath = process.env.SHORTFUNDLY_ADMIN_MEDIA_PATH ?? "film/admin";
 const integrationScope: LiveScope =
   process.env.SHORTFUNDLY_INTEGRATION_SCOPE === "admin" ? "admin" : "public";
+const DEFAULT_API_TIMEOUT_MS = 10_000;
 
 function toNumber(value: unknown): number {
   if (typeof value === "number") {
@@ -245,20 +246,35 @@ function normalizeMediaItem(
 async function fetchJson(
   url: string,
   headers: Record<string, string>,
+  timeoutMs = DEFAULT_API_TIMEOUT_MS,
 ): Promise<Record<string, unknown> | Record<string, unknown>[]> {
-  const response = await fetch(url, {
-    headers,
-    cache: "no-store",
-  });
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
 
-  if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(
-      `Shortfundly API request failed (${response.status}). ${errorText.slice(0, 180)}`,
-    );
+  try {
+    const response = await fetch(url, {
+      headers,
+      cache: "no-store",
+      signal: controller.signal,
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw new Error(
+        `Shortfundly API request failed (${response.status}). ${errorText.slice(0, 180)}`,
+      );
+    }
+
+    return response.json() as Promise<Record<string, unknown> | Record<string, unknown>[]>;
+  } catch (error) {
+    if (controller.signal.aborted) {
+      throw new Error(`Shortfundly API request timed out after ${timeoutMs / 1000} seconds.`);
+    }
+
+    throw error;
+  } finally {
+    clearTimeout(timeout);
   }
-
-  return response.json() as Promise<Record<string, unknown> | Record<string, unknown>[]>;
 }
 
 function coerceResultList(
@@ -289,6 +305,7 @@ function sortPublicFeed(
 ): Record<string, unknown>[] {
   const clone = [...items];
 
+  // Public feed ranking is derived from available metadata until official ranking endpoints exist.
   const score = (item: Record<string, unknown>) => {
     const views = toNumber(item.views);
     const likes = toNumber(item.liked);

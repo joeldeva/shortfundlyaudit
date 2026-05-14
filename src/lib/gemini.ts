@@ -73,7 +73,7 @@ export async function generateAiReview(results: AuditResult[]): Promise<AiReview
   }));
 
   const prompt = `
-You are an OTT release audit coach helping a hackathon team improve a Shortfundly integration demo.
+You are an OTT release optimization assistant for Shortfundly's filmmaker and distributor ecosystem.
 
 Review these low-scoring media items and return only valid JSON with this exact shape:
 {

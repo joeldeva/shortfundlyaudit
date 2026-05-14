@@ -1,6 +1,7 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 
 import type { DashboardData } from "@/lib/types";
+import type { AuditResult } from "@/lib/types";
 
 function wrapText(text: string, maxLength: number): string[] {
   const words = text.split(/\s+/).filter(Boolean);
@@ -24,6 +25,10 @@ function wrapText(text: string, maxLength: number): string[] {
   }
 
   return lines;
+}
+
+export function getLowestScoringResults(results: AuditResult[]): AuditResult[] {
+  return [...results].sort((a, b) => a.score - b.score).slice(0, 5);
 }
 
 export async function buildAuditPdf(data: DashboardData): Promise<Uint8Array> {
@@ -89,7 +94,7 @@ export async function buildAuditPdf(data: DashboardData): Promise<Uint8Array> {
 
   y -= 12;
   line("Lowest scoring titles", { size: 14, bold: true, gap: 18 });
-  data.auditResults.slice(0, 5).forEach((item) => {
+  getLowestScoringResults(data.auditResults).forEach((item) => {
     line(`${item.title} - ${item.score}/100`, { bold: true });
     wrapText(item.primaryRecommendation, 76).forEach((entry) => line(`  ${entry}`));
     y -= 4;

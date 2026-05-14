@@ -162,6 +162,7 @@ function buildIssues(item: MediaItem): AuditIssue[] {
 }
 
 export function auditMediaItem(item: MediaItem): AuditResult {
+  // Rule-based audit scoring is v1 and can be made configurable with Shortfundly rules later.
   const issues = buildIssues(item);
   const criticalIssueCount = issues.filter((issue) => issue.severity === "critical").length;
   const warningIssueCount = issues.filter((issue) => issue.severity === "warning").length;
